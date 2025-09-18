@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from models import CompanyUser, Candidate, Company  # Ensure all models are imported
 from models.candidate import Candidate
+from models.reference import CandidateReferenceCheck
 from schemas.admin import WhiteListSuperAdminDTO, AdminResponse
 from services.admin_service import AdminService
 from services.company_service import CompanyService
@@ -559,6 +560,78 @@ async def get_admin_report_detail(
     }
 
     return response
+
+
+@router.get("/referenceChecks")
+async def get_reference_checks_for_company(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+    limit: int = 10,
+    next: int = 0,
+    companyId: int | None = None,
+):
+    """Return candidate_reference_check rows for a company (default: current admin's), 10 per page by default.
+
+    Query params:
+    - companyId: optional company id; if omitted, uses current admin's company
+    - limit: page size (default 10)
+    - next: offset (default 0)
+    """
+    company_user = db.query(CompanyUser).filter(CompanyUser.user_id == current_user.id).first()
+    if not company_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User not associated with any company"
+        )
+
+    target_company_id = companyId if companyId else company_user.company_id
+
+    base_q = db.query(CandidateReferenceCheck).filter(
+        CandidateReferenceCheck.company_id == target_company_id
+    )
+    rows = base_q.order_by(CandidateReferenceCheck.created_at.desc()).offset(next).limit(limit).all()
+
+    result = []
+    for r in rows:
+        # Parse optional JSON stored in data field
+        parsed = {}
+        try:
+            import json
+            parsed = json.loads(r.data) if getattr(r, "data", None) else {}
+        except Exception:
+            parsed = {}
+
+        item = {
+            "id": r.id,
+            "created_at": r.created_at.isoformat() if getattr(r, "created_at", None) else None,
+            "updated_at": r.updated_at.isoformat() if getattr(r, "updated_at", None) else None,
+            "is_shadowed": bool(getattr(r, "is_shadowed", False)),
+            "candidate_id": r.candidate_id,
+            "company_id": r.company_id,
+            "status": getattr(r.status, "name", None) if getattr(r, "status", None) else None,
+            "reference_name": r.reference_name,
+            "reference_email": r.reference_email,
+            "data": r.data,
+            # Flattened fields commonly stored inside data JSON
+            "reference_phone": parsed.get("referencePhone"),
+            "reference_designation": parsed.get("referenceDesignation"),
+            "candidate_doj": parsed.get("candidateDOJ"),
+            "candidate_lwd": parsed.get("candidateLWD"),
+            "candidate_leaving_reason": parsed.get("candidateLeavingReason"),
+            "candidate_strengths": parsed.get("candidateStrengths"),
+            "candidate_improvements": parsed.get("candidateImprovements"),
+            "comments": parsed.get("comments"),
+            "last_ctc": parsed.get("lastCTC"),
+            "rehire": parsed.get("rehire"),
+        }
+        result.append(item)
+
+    # Compute next offset
+    total_after = base_q.count()
+    new_next = next + len(result)
+    has_more = new_next < total_after
+
+    return {"items": result, "next": (new_next if has_more else -1)}
 
 
 

@@ -82,13 +82,38 @@ class CandidateService:
         
         return candidates
 
-    async def get_candidates(self, company_id: int, limit: int = 10, offset: int = 0) -> List[Candidate]:
-        """Get candidates with pagination"""
+    async def get_candidates(self, company_id: int, limit: int = 10, offset: int = 0) -> List[dict]:
+        """Get candidates with pagination and computed status for frontend"""
         candidates = self.db.query(Candidate).filter(
             Candidate.company_id == company_id
         ).offset(offset).limit(limit).all()
-        
-        return candidates
+
+        # Shape items to match CandidateResponse with non-null status
+        items: List[dict] = []
+        for c in candidates:
+            status_val = None
+            try:
+                status_val = c.verification_status.name if getattr(c, "verification_status", None) else "PENDING"
+            except Exception:
+                status_val = "PENDING"
+
+            items.append({
+                "id": c.id,
+                "candidate_code": c.candidate_code,
+                "first_name": c.first_name,
+                "middle_name": getattr(c, "middle_name", None),
+                "last_name": getattr(c, "last_name", None),
+                "gender": getattr(c, "gender", None),
+                "dob": getattr(c, "dob", None),
+                "phone": c.phone,
+                "email": c.email,
+                "status": status_val,
+                "score": getattr(c, "score", None),
+                "company_id": c.company_id,
+                "created_at": c.created_at,
+            })
+
+        return items
 
     async def get_candidate_by_id(self, candidate_id: int) -> Optional[Candidate]:
         """Get candidate by ID"""
