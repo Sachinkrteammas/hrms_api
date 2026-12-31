@@ -14,9 +14,9 @@ class Settings(BaseSettings):
     # Email settings
     SMTP_SERVER: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
-    SMTP_USERNAME: str = "support@theinfiniti.ai"
-    SMTP_PASSWORD: str = "dbfx zzic ctar hjyn"
-    FROM_EMAIL: str = "support@theinfiniti.ai"
+    SMTP_USERNAME: str = "support@teammas.in"
+    SMTP_PASSWORD: str = "esft lhat uxrm wsww"
+    FROM_EMAIL: str = "support@teammas.in"
     
     # Frontend settings
     FRONTEND_URL: str = "http://localhost:3001"

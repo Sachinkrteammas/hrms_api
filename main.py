@@ -5,6 +5,15 @@ from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 import uvicorn
 import os
+import sys
+
+# Windows consoles default to cp1252, which raises UnicodeEncodeError on the
+# emoji used in log prints (e.g. in EmailService) and silently aborts the send.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 from routers import auth, candidate, company, admin, common
 from models.database import engine, Base
